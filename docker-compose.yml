@@ -1,0 +1,49 @@
+# Stack complète : base de données -> backend -> frontend
+# À placer à la racine du projet DevOps-AppGestionDesProjets
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: test_db
+    volumes:
+      - mysql-data:/var/lib/mysql        # contrainte : volume persistant
+    networks: [app-network]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot"]   # via le réseau, pas le socket
+      interval: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    restart: on-failure                 # relance si la BDD n'est pas encore prête
+    image: alibelhadjali_4ssa7_gestionprojets-backend:latest
+    container_name: backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-db:3306/test_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    ports:
+      - "8089:8080"                       # 8080 de la VM est pris par Jenkins
+    networks: [app-network]
+    depends_on:                           # contrainte : backend après la BDD
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    image: alibelhadjali_4ssa7_gestionprojets-frontend:latest
+    container_name: frontend
+    ports:
+      - "4200:80"
+    networks: [app-network]
+    depends_on:                           # contrainte : frontend après le backend
+      - backend
+
+networks:
+  app-network:                            # contrainte : réseau Docker dédié
+    driver: bridge
+
+volumes:
+  mysql-data:
