@@ -1,5 +1,8 @@
 # Stack complète : base de données -> backend -> frontend
 # À placer à la racine du projet DevOps-AppGestionDesProjets
+# Nom de projet fixe : chaque job Jenkins déploie la même stack, quel que soit son dossier
+name: 4ssa7-alibelhadjali
+
 services:
   mysql:
     image: mysql:8.0
