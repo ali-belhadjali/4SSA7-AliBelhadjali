@@ -1,0 +1,72 @@
+# Atelier 8, partie 1 : frontend Angular (nginx)
+# Config nginx propre à Kubernetes : la même image marche avec docker compose et ici,
+# seule l'adresse du backend et du serveur DNS change.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-nginx
+  namespace: devops
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /usr/share/nginx/html;
+      index index.html;
+
+      # DNS interne du cluster (coredns) : IP fixe, visible avec kubectl get svc -n kube-system
+      resolver 10.96.0.10 valid=10s;
+
+      # /api/... part vers le Service du backend
+      location /api/ {
+        set $backend http://spring-service.devops.svc.cluster.local:8080;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass $backend;
+      }
+
+      # Routes Angular
+      location / {
+        try_files $uri $uri/ /index.html;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: devops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: alibelhadjali/alibelhadjali_4ssa7_gestionprojets-frontend:1.0
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: nginx-conf
+          configMap:
+            name: frontend-nginx
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: devops
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
+  type: NodePort
